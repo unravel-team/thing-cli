@@ -136,6 +136,31 @@ try {
   const legacyIdentity = capture(elsewhere, legacyEnv);
   assert(await run(["whoami", "--json"], legacyIdentity.io) === 0, "a migrated legacy login should remain authenticated");
   assert(JSON.parse(legacyIdentity.stdout()).account === "default", "whoami should expose the migrated account name");
+
+  // Legacy Fly.dev server URLs are automatically migrated to https://usething.ai.
+  const flyRoot = join(root, "fly-config");
+  const flyFile = join(flyRoot, "thing", "config.json");
+  mkdirSync(join(flyRoot, "thing"), { recursive: true });
+  writeFileSync(
+    flyFile,
+    `${JSON.stringify(
+      {
+        server: "https://unravel-thing.fly.dev",
+        activeAccount: "default",
+        accounts: { default: { server: "https://unravel-thing.fly.dev/", token: "personal-token" } }
+      },
+      null,
+      2
+    )}\n`
+  );
+  const flyEnv = { ...env, XDG_CONFIG_HOME: flyRoot };
+  const flyAccounts = capture(elsewhere, flyEnv);
+  assert(await run(["accounts", "--json"], flyAccounts.io) === 0, "legacy fly.dev configs should load cleanly");
+  const flyPayload = JSON.parse(flyAccounts.stdout());
+  assert(flyPayload.accounts[0].server === "https://usething.ai", "fly.dev account server should migrate to https://usething.ai");
+  const persistedFly = JSON.parse(readFileSync(flyFile, "utf8"));
+  assert(persistedFly.server === "https://usething.ai", "migrated global server should be persisted to config.json");
+  assert(persistedFly.accounts.default.server === "https://usething.ai", "migrated account server should be persisted to config.json");
 } finally {
   globalThis.fetch = originalFetch;
 }

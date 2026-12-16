@@ -13,7 +13,9 @@ import { randomUUID } from "node:crypto";
 import { spawn, spawnSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 
-const DEFAULT_SERVER = process.env.THING_SERVER || "https://usething.ai";
+const CANONICAL_HOSTED_SERVER = "https://usething.ai";
+const LEGACY_HOSTED_HOSTS = new Set(["unravel-thing.fly.dev"]);
+const DEFAULT_SERVER = process.env.THING_SERVER || CANONICAL_HOSTED_SERVER;
 const PACKAGE_NAME = "@unravel-tech/thing";
 const PACKAGE_SPEC = `${PACKAGE_NAME}@latest`;
 const UPDATE_POLICY_PATH = "/api/v1/client-policy";
@@ -90,6 +92,24 @@ function migrateGlobalConfig(value) {
     global.activeAccount = name;
     delete global.token;
     migrated = true;
+  }
+  if (typeof global.server === "string" && global.server) {
+    const next = normalizeServer(global.server);
+    if (next !== global.server) {
+      global.server = next;
+      migrated = true;
+    }
+  }
+  if (isRecord(global.accounts)) {
+    for (const account of Object.values(global.accounts)) {
+      if (isRecord(account) && typeof account.server === "string" && account.server) {
+        const next = normalizeServer(account.server);
+        if (next !== account.server) {
+          account.server = next;
+          migrated = true;
+        }
+      }
+    }
   }
   return { global, migrated };
 }
@@ -192,8 +212,21 @@ function parseArgv(argv) {
   return { command, positionals, flags, json };
 }
 
+function normalizeServer(server) {
+  const cleaned = String(server || DEFAULT_SERVER).replace(/\/+$/, "");
+  try {
+    const parsed = new URL(cleaned);
+    if (LEGACY_HOSTED_HOSTS.has(parsed.hostname.toLowerCase())) {
+      return CANONICAL_HOSTED_SERVER;
+    }
+  } catch {
+    // Keep non-URL values unchanged.
+  }
+  return cleaned;
+}
+
 function stripSlash(server) {
-  return String(server || DEFAULT_SERVER).replace(/\/+$/, "");
+  return normalizeServer(server);
 }
 
 function cleanAccountName(value) {
