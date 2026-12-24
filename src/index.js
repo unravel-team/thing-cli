@@ -11,6 +11,8 @@ import { basename, dirname, extname, join, resolve } from "node:path";
 import { homedir } from "node:os";
 import { randomUUID } from "node:crypto";
 import { spawn, spawnSync } from "node:child_process";
+import { rexCommand, rexOpen } from "./rex.js";
+import { monitorClient, monitorTools, eventDefinitions } from "./monitors.js";
 import { pathToFileURL } from "node:url";
 
 const CANONICAL_HOSTED_SERVER = "https://usething.ai";
@@ -531,6 +533,7 @@ async function api(ctx, path, options = {}) {
     const message = data?.error || data?.text || `${response.status} ${response.statusText}`;
     const error = new CliError(message, response.status === 401 ? 2 : 1);
     error.response = data;
+    error.status = response.status;
     throw error;
   }
   return data ?? {};
@@ -546,7 +549,8 @@ function openerCommand(url) {
   return ["xdg-open", [url]];
 }
 
-function openBrowser(url) {
+function openBrowser(url, env = process.env) {
+  if (env.REX_BLOCK) return rexOpen(url, env);
   try {
     const [cmd, args] = openerCommand(url);
     const child = spawn(cmd, args, { stdio: "ignore", detached: true });
@@ -589,7 +593,7 @@ async function login(parsed, state, io, options = {}) {
     expiresIn: device.expires_in,
     interval: device.interval
   }, loginMessage);
-  if (shouldOpenBrowser) openBrowser(verificationUrl);
+  if (shouldOpenBrowser) openBrowser(verificationUrl, env);
 
   const deadline = Date.now() + (Number(device.expires_in || 900) * 1000);
   const interval = Math.max(250, Number(env.THING_POLL_INTERVAL_MS || Math.max(1, Number(device.interval || 5)) * 1000));
@@ -1328,7 +1332,7 @@ async function openCommand(parsed, state, io) {
   const artifact = await resolveArtifact(ctx, name);
   const url = `${ctx.server}/${artifact.teamSlug}/${artifact.slug}`;
   if (!parsed.json && !parsed.flags["no-browser"]) {
-    openBrowser(url);
+    openBrowser(url, state.env);
   }
   output(io, parsed.json, { url, artifact }, url);
 }
@@ -1389,7 +1393,9 @@ async function updateCommandHandler(parsed, state, io) {
 // so any MCP client (Claude Code, Cursor, a desktop assistant) can publish
 // artifacts through the user's existing `thing login`.
 
+const monitors = monitorClient({ api, resolveRef, requireToken, CliError });
 const MCP_TOOLS = [
+  ...monitorTools,
   {
     name: "server_info",
     description:
@@ -1555,6 +1561,7 @@ async function mcpTool(state, parsed, name, args, runtime = {}) {
     ...(args.team ? { team: args.team } : {}),
     ...(args.project ? { project: args.project } : {})
   });
+  if (monitorTools.some((tool) => tool.name === name)) return monitors.tool(ctx, name, args);
   if (name === "whoami") {
     requireToken(ctx);
     const data = await api(ctx, "/api/v1/whoami");
@@ -1631,6 +1638,23 @@ async function mcp(parsed, state, io) {
   let advisoryDelivered = false;
   let logLevel = "notice";
   const handle = async (req) => {
+    if (req.method === "server/discover" || req.params?._meta?.["io.modelcontextprotocol/protocolVersion"]) {
+      updatePolicy ??= await getUpdatePolicy(state, parsed.flags, { client: "thing-mcp" });
+    }
+    if (req.method === "server/discover") {
+      return {
+        resultType: "complete",
+        supportedVersions: ["2026-07-28"],
+        serverInfo: { name: "thing", version: VERSION },
+        capabilities: { tools: {}, extensions: { "io.modelcontextprotocol/events": {} } }
+      };
+    }
+    if (req.method === "events/list") return { resultType: "complete", events: eventDefinitions };
+    if (req.method === "events/poll") {
+      updatePolicy ??= await getUpdatePolicy(state, parsed.flags, { client: "thing-mcp" });
+      if (updatePolicy?.status === "update_required") throw new UpdateRequiredError(updatePolicy);
+      return monitors.poll(context(state, parsed.flags), req.params || {});
+    }
     if (req.method === "initialize") {
       updatePolicy = await getUpdatePolicy(state, parsed.flags, { client: "thing-mcp", forceRefresh: true });
       const result = {
@@ -1714,7 +1738,9 @@ async function mcp(parsed, state, io) {
         continue;
       }
       try {
-        respond(request.id, { result: await handle(request) });
+        const result = await handle(request);
+        if (request.params?._meta?.["io.modelcontextprotocol/protocolVersion"] && !result.resultType) result.resultType = "complete";
+        respond(request.id, { result });
       } catch (error) {
         respond(request.id, { error: { code: error.rpcCode || -32601, message: error.message } });
       }
@@ -1749,6 +1775,14 @@ Commands:
   export --all [--output file] | export --team <slug>   # download everything in one zip
   comments <name>
   versions <name>
+  rex review <name> [--collection approval --reviewer id] [--version n] [--timeout 2h] [--dry-run]
+  watch <name> [--on event] [--collection c] [--mode settled|periodic|checkpoint] [--timeout 24h] [--jsonl]
+  wait <name> [--on event] [--collection c] [--version n] [--timeout 24h] [--json]
+  monitor create <name> [--on event] [--collection c] [--webhook https://...] [--timeout 24h]
+  monitor list <name> | monitor events <name> <id> [--after cursor] | monitor cancel <name> <id>
+    Events: content.changed (default), version.created, artifact.rolled_back,
+            comment.created, comment.replied, comment.resolved, input.submitted
+    --collection selects input.submitted. Read the answer before acting.
   responses <name> [--mine] [--collection c] [--history] [--csv]   # Inputs answers
   respond <name> <collection> (--data '{json}' | --field key=value ...) [--version n]
   rollback <name> <version>
@@ -1838,6 +1872,16 @@ export async function run(argv = process.argv.slice(2), io = { stdout: process.s
       case "get":
         await getCommand(parsed, state, io);
         break;
+      case "rex":
+        await rexCommand(parsed, state, io, { api, context, resolveRef, requireToken, output });
+        break;
+      case "watch":
+      case "wait":
+      case "monitor": {
+        const result = await monitors.command(context(state, parsed.flags), parsed, io);
+        if (result) output(io, parsed.json, result);
+        break;
+      }
       case "responses":
         await responsesCommand(parsed, state, io);
         break;

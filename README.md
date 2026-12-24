@@ -30,11 +30,15 @@ globally if you use it often: `npm i -g @unravel-tech/thing`.
 | `thing export --all [--output file]` / `thing export --team <slug>` | Download everything your account holds (account, every artifact version, your comments and Inputs answers), or a whole team as its admin, in one zip. Artifacts expire 30 days after their newest push, so keep a copy. Never overwrites a file |
 | `thing comments <name>` | Pull comments and replies from a viewable artifact |
 | `thing versions <name>` | Version history for an artifact; works for viewers and public links |
+| `thing watch <name> [--on event] [--mode settled\|periodic\|checkpoint] [--jsonl]` | Stream future changes, one JSON object per line |
+| `thing wait <name> [--collection c] [--version n] [--timeout 24h] [--json]` | Wait for one event and clean up the subscription |
+| `thing rex review <name>` | Open an opt-in review beside the current Rex terminal |
+| `thing monitor create\|list\|events\|cancel <name> [monitor-id]` | Manage a saved subscription and resume after a cursor |
 | `thing responses <name> [--mine] [--collection c] [--history] [--csv]` | Read a page's Inputs answers (every respondent for publishers and editors). Each row says whether it came from the browser or an agent |
 | `thing respond <name> <collection> (--data '{json}' \| --field key=value ...) [--version n]` | Answer a page's Inputs as the signed-in user. `--field` repeats and types `true`, `false`, `null` and numbers. Recorded as `via: agent` |
 | `thing rollback <name> <n>` | Point latest back to version n |
 | `thing open <name>` | Open the artifact in a browser |
-| `thing mcp` | Run a Model Context Protocol server over stdio (tools: `server_info`, `push_artifact`, `list_artifacts`, `get_artifact`, `list_artifact_versions`, `list_artifact_comments`, `list_artifact_responses`, `submit_artifact_response`, `whoami`) |
+| `thing mcp` | Run a Model Context Protocol server over stdio (tools: `server_info`, `push_artifact`, `list_artifacts`, `get_artifact`, `list_artifact_versions`, `list_artifact_comments`, `list_artifact_responses`, `submit_artifact_response`, `whoami` and [monitor tools](#watch-changes-and-collect-reviews)) |
 
 `<name>` is an artifact name, `team/slug`, or a pasted link. A `/v/N` link pins
 that version and `?k=` link keys are kept. A link on another host is read
@@ -50,6 +54,87 @@ the final JSON object is always the push result. Use `--no-login` to fail fast
 instead of starting interactive authentication, such as in CI.
 
 Visibility values: `private`, `team`, `anyone-with-link` (prints a tokened share URL), `public`.
+
+## Watch changes and collect reviews
+
+Use an editor account on a Thing server with monitors enabled. Substitute
+your own workspace and artifact for `design/plan`.
+
+```sh
+thing watch design/plan --jsonl
+thing watch design/plan --on comment.created --timeout 1h
+thing wait design/plan --collection approval --version 1 --timeout 2h --json
+thing responses design/plan --collection approval --json
+thing versions design/plan --json
+```
+
+The default `content.changed` event groups saved edits after 30 seconds of
+quiet. It is due at most once a minute, with a five-minute deadline for
+continuous edits. `--mode periodic` groups edits into five-minute intervals.
+`--mode checkpoint` selects `version.created` for explicit publishes and
+checkpoints. You can also select `artifact.rolled_back`, `comment.created`,
+`comment.replied`, `comment.resolved` and `input.submitted` with `--on`.
+
+For a review, declare `<meta name="thing:inputs" content="approval">` in a
+hosted page. Start the wait before sharing the pinned version. An Input
+monitor expires when the source changes. A notification only identifies a
+submission. Match the response ID to the latest answer from the expected
+reviewer, verify the current version and check the decision before acting.
+A rejection also wakes the wait. Never treat a timeout or error as approval.
+
+`watch` and `wait` print events to stdout and status to stderr. They use
+WebSocket wake-ups where available and fall back to polling. Press Ctrl+C
+to stop. Timeout exits with code 4. Use `s`, `m`, `h` or `d` for durations.
+Monitors last 24 hours by default and at most seven days. To resume across
+process restarts, create a saved monitor and use the ID in its response.
+
+```sh
+thing monitor create design/plan --on content.changed --mode periodic --timeout 7d --json
+thing monitor list design/plan --json
+thing monitor events design/plan mon_REPLACE_ME --json
+thing monitor events design/plan mon_REPLACE_ME --after LAST_CURSOR --json
+thing monitor cancel design/plan mon_REPLACE_ME
+```
+
+Use the same token for each call. Save the cursor after processing each page
+and deduplicate by `eventId`. MCP clients can use `create_artifact_monitor`,
+`read_artifact_monitor`, `list_artifact_monitors` and `cancel_artifact_monitor`.
+The experimental MCP Events interface supports discovery and polling.
+The [monitor guide](https://usething.ai/monitors.txt) covers webhook setup,
+review verification and the [approval template](https://usething.ai/templates/approval.html).
+
+## Review an artifact from Rex
+
+Run `thing login` on the Rex host and use an editor account. Tested on Rex
+1.0.1 with Node 26. The command requires the source terminal's `REX_BLOCK`
+and a saved login. It does not change Rex configuration or install bindings.
+
+```sh
+thing rex review design/plan --dry-run
+thing rex review design/plan
+```
+
+For an Input, close the comments-only pane first. Set `THING_REVIEWER`
+privately to the expected Thing user ID or email (or pass `--reviewer`).
+Replace 1 with the current version. Wait for the pending line before sharing.
+
+```sh
+thing rex review design/plan --collection approval --version 1 --timeout 2h
+```
+
+Use j/k to select feedback, c to request a clipboard copy, f to focus the
+source, o to open the browser, r to refresh and n to request a fresh decision
+after an edit. The pane never sends text to the agent. Review comments before
+pasting. The browser hosts the interactive form. A matching approval is a
+snapshot. Always recheck the source and reviewer before acting.
+
+Press q to close the pane and remove its temporary monitors. They expire
+even after a forced exit. A disconnected live socket falls back to polling.
+Reopen a closed pane to load existing threads and start a fresh review.
+For durable subscriptions use the saved monitor commands above.
+
+See the [Rex review guide](https://usething.ai/rex) for the two-version
+example, including the manual watch and wait workflow.
 
 ## Updates
 
