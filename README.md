@@ -32,6 +32,7 @@ globally if you use it often: `npm i -g @unravel-tech/thing`.
 | `thing versions <name>` | Version history for an artifact; works for viewers and public links |
 | `thing watch <name> [--on event] [--mode settled\|periodic\|checkpoint] [--jsonl]` | Stream future changes, one JSON object per line |
 | `thing wait <name> [--collection c] [--version n] [--timeout 24h] [--json]` | Wait for one event and clean up the subscription |
+| `thing rex review <name>` | Open an opt-in review beside the current Rex terminal |
 | `thing monitor create\|list\|events\|cancel <name> [monitor-id]` | Manage a saved subscription and resume after a cursor |
 | `thing responses <name> [--mine] [--collection c] [--history] [--csv]` | Read a page's Inputs answers (every respondent for publishers and editors). Each row says whether it came from the browser or an agent |
 | `thing respond <name> <collection> (--data '{json}' \| --field key=value ...) [--version n]` | Answer a page's Inputs as the signed-in user. `--field` repeats and types `true`, `false`, `null` and numbers. Recorded as `via: agent` |
@@ -101,6 +102,39 @@ and deduplicate by `eventId`. MCP clients can use `create_artifact_monitor`,
 The experimental MCP Events interface supports discovery and polling.
 The [monitor guide](https://usething.ai/monitors.txt) covers webhook setup,
 review verification and the [approval template](https://usething.ai/templates/approval.html).
+
+## Review an artifact from Rex
+
+Run `thing login` on the Rex host and use an editor account. Tested on Rex
+1.0.1 with Node 26. The command requires the source terminal's `REX_BLOCK`
+and a saved login. It does not change Rex configuration or install bindings.
+
+```sh
+thing rex review design/plan --dry-run
+thing rex review design/plan
+```
+
+For an Input, close the comments-only pane first. Set `THING_REVIEWER`
+privately to the expected Thing user ID or email (or pass `--reviewer`).
+Replace 1 with the current version. Wait for the pending line before sharing.
+
+```sh
+thing rex review design/plan --collection approval --version 1 --timeout 2h
+```
+
+Use j/k to select feedback, c to request a clipboard copy, f to focus the
+source, o to open the browser, r to refresh and n to request a fresh decision
+after an edit. The pane never sends text to the agent. Review comments before
+pasting. The browser hosts the interactive form. A matching approval is a
+snapshot. Always recheck the source and reviewer before acting.
+
+Press q to close the pane and remove its temporary monitors. They expire
+even after a forced exit. A disconnected live socket falls back to polling.
+Reopen a closed pane to load existing threads and start a fresh review.
+For durable subscriptions use the saved monitor commands above.
+
+See the [Rex review guide](https://usething.ai/rex) for the two-version
+example, including the manual watch and wait workflow.
 
 ## Updates
 

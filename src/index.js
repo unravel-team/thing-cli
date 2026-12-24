@@ -11,6 +11,7 @@ import { basename, dirname, extname, join, resolve } from "node:path";
 import { homedir } from "node:os";
 import { randomUUID } from "node:crypto";
 import { spawn, spawnSync } from "node:child_process";
+import { rexCommand, rexOpen } from "./rex.js";
 import { monitorClient, monitorTools, eventDefinitions } from "./monitors.js";
 import { pathToFileURL } from "node:url";
 
@@ -532,6 +533,7 @@ async function api(ctx, path, options = {}) {
     const message = data?.error || data?.text || `${response.status} ${response.statusText}`;
     const error = new CliError(message, response.status === 401 ? 2 : 1);
     error.response = data;
+    error.status = response.status;
     throw error;
   }
   return data ?? {};
@@ -547,7 +549,8 @@ function openerCommand(url) {
   return ["xdg-open", [url]];
 }
 
-function openBrowser(url) {
+function openBrowser(url, env = process.env) {
+  if (env.REX_BLOCK) return rexOpen(url, env);
   try {
     const [cmd, args] = openerCommand(url);
     const child = spawn(cmd, args, { stdio: "ignore", detached: true });
@@ -590,7 +593,7 @@ async function login(parsed, state, io, options = {}) {
     expiresIn: device.expires_in,
     interval: device.interval
   }, loginMessage);
-  if (shouldOpenBrowser) openBrowser(verificationUrl);
+  if (shouldOpenBrowser) openBrowser(verificationUrl, env);
 
   const deadline = Date.now() + (Number(device.expires_in || 900) * 1000);
   const interval = Math.max(250, Number(env.THING_POLL_INTERVAL_MS || Math.max(1, Number(device.interval || 5)) * 1000));
@@ -1329,7 +1332,7 @@ async function openCommand(parsed, state, io) {
   const artifact = await resolveArtifact(ctx, name);
   const url = `${ctx.server}/${artifact.teamSlug}/${artifact.slug}`;
   if (!parsed.json && !parsed.flags["no-browser"]) {
-    openBrowser(url);
+    openBrowser(url, state.env);
   }
   output(io, parsed.json, { url, artifact }, url);
 }
@@ -1772,6 +1775,7 @@ Commands:
   export --all [--output file] | export --team <slug>   # download everything in one zip
   comments <name>
   versions <name>
+  rex review <name> [--collection approval --reviewer id] [--version n] [--timeout 2h] [--dry-run]
   watch <name> [--on event] [--collection c] [--mode settled|periodic|checkpoint] [--timeout 24h] [--jsonl]
   wait <name> [--on event] [--collection c] [--version n] [--timeout 24h] [--json]
   monitor create <name> [--on event] [--collection c] [--webhook https://...] [--timeout 24h]
@@ -1867,6 +1871,9 @@ export async function run(argv = process.argv.slice(2), io = { stdout: process.s
         break;
       case "get":
         await getCommand(parsed, state, io);
+        break;
+      case "rex":
+        await rexCommand(parsed, state, io, { api, context, resolveRef, requireToken, output });
         break;
       case "watch":
       case "wait":
