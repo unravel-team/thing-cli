@@ -4,6 +4,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { run } from "../src/index.js";
 
+// CI hides advisory notices by design, so do not inherit it from the runner.
+delete process.env.CI;
+
 function assert(condition, message) {
   if (!condition) throw new Error(message);
 }
