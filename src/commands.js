@@ -101,7 +101,7 @@ export const COMMANDS = [
   },
   {
     name: "push",
-    usage: ["push <file.html|.md|.pdf|.png|.jpg|.gif|.webp> [--name x] [--team t] [--project p] [--home] [--visibility private|team|public] [--password p] [--no-login] [--no-browser]"],
+    usage: ["push <file.html|.md|.canvas|.excalidraw|.mmd|.pdf|.png|.jpg|.gif|.webp> [--name x] [--team t] [--project p] [--home] [--visibility private|team|public] [--password p] [--no-login] [--no-browser]"],
     topic: "publishing",
     about: "Authenticate if needed, then push a new immutable version and print the served URL. `--visibility` is `private` (only you and people you add), `team` (everyone in the org, the default) or `public` (anyone with the link). `--password` lets anyone who knows it open the artifact beside team and people access",
     flags: {
@@ -233,6 +233,13 @@ export const COMMANDS = [
     flags: { "--data": "Answers as one JSON object", "--field": "One key=value answer. Repeatable", "--version": "Version to answer. Default is the latest" },
     notes: ["Only answer when the person you work for asked you to."],
     examples: ["thing respond acme/survey feedback --field choice=B --field confidence=4"]
+  },
+  {
+    name: "canvas", usage: ["canvas <name|team/slug|link> [--frame id] [--by name]", "canvas <name> --changes <file.json|-> [--frame id] [--by name]"], topic: "canvas",
+    about: "Read a canvas: its frames, or one frame with its comments and how to change it. `--changes` sends a batch of changes, which people accept or decline unless the canvas allows more",
+    flags: { "--frame": "Work in this frame only", "--changes": "JSON file with the changes, or - for standard input", "--by": "Name shown to people on the canvas" },
+    notes: ["Read the frame first: the reply has the ids, rev and operations to use.", "A suggestion is not an approval. Read the canvas again to see whether it was accepted."],
+    examples: ["thing canvas acme/checkout", "thing canvas acme/checkout --frame f1", "thing canvas acme/checkout --changes batch.json --by Claude --json"]
   },
   {
     name: "rollback", usage: ["rollback <name> <version>"], topic: "publishing",

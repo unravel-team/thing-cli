@@ -21,6 +21,7 @@ Per-client setup guides: https://usething.ai/artifacts
 | Check the account | `whoami` |
 | Publish or add a version | `push_artifact` |
 | Find and read pages | `list_artifacts`, `get_artifact`, `list_artifact_versions` |
+| Work on a canvas with people | `read_canvas`, `change_canvas` |
 | Read feedback | `list_artifact_comments`, `list_artifact_responses` |
 | Wait for changes or answers | `create_artifact_monitor`, then `read_artifact_monitor` |
 | Answer a page for the user, when asked | `submit_artifact_response` |
