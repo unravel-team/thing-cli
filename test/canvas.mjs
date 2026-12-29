@@ -31,6 +31,7 @@ globalThis.fetch = async (input, init = {}) => {
     const body = JSON.parse(String(init.body));
     batches.push(body);
     if (body.ops.some((op) => op.set === "nowhere")) return json({ status: "rejected", errors: ["there is no nowhere"] }, 422);
+    if (body.ops.some((op) => op.text === "At once")) return json({ status: "applied", rev: 5, conflicts: [] });
     return json({ status: "proposed", proposal: "p1", changes: ["“Pay” now says “Pay now”"] });
   }
   if (p === "/api/v1/artifacts/art-1/canvas") {
@@ -75,6 +76,8 @@ const sent = await cli(["canvas", "acme/flow", "--changes", "batch.json", "--by"
 assert(sent.code === 0 && sent.stdout.includes("has to accept") && sent.stdout.includes("Pay now"), "a suggestion is not reported as done");
 assert(batches[0].frame === "f1" && batches[0].base === 4 && batches[0].by === "Claude", "the batch is passed on");
 assert((await cli(["canvas", "acme/flow", "--frame", "f1", "--changes", "-"], '{"ops":[{"del":"a"}]}')).code === 0 && batches[1].frame === "f1", "changes can come from standard input");
+const direct = await cli(["canvas", `${SERVER}/acme/flow?frame=f1`, "--changes", "-"], '{"ops":[{"set":"a","text":"At once"}]}');
+assert(direct.code === 0 && direct.stdout.startsWith("Applied") && batches[2].frame === "f1", "a link to a frame is enough to change it");
 const refused = await cli(["canvas", "acme/flow", "--frame", "f1", "--changes", "-"], '{"ops":[{"set":"nowhere","text":"x"}]}');
 assert(refused.code === 1 && refused.stderr.includes("there is no nowhere"), "a refusal gives the reason");
 const count = batches.length;
