@@ -7,6 +7,7 @@ thing push report.html --name q4-report --team acme --visibility private --json
 ```
 
 - Supported files: one self-contained HTML page, Markdown, PDF, PNG, JPG, GIF or WebP.
+- Mermaid (`.mmd`), Excalidraw and `.canvas` files become a canvas people edit together. See `thing docs canvas`.
 - The first push opens browser sign-in if needed, waits, and then continues.
 - Pushing the same `--name` again adds a version. The plain link always shows the latest.
 - `/v/N` on the link is a permanent version. `/diff/N/M` shows what changed.

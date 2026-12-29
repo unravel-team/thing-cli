@@ -3,7 +3,7 @@
   "publishConfig": {
     "access": "public"
   },
-  "version": "0.18.0",
+  "version": "0.19.0",
   "description": "Artifacts for any coding agent. Publish what Claude Code, Codex, Cursor or Gemini CLI builds to a durable link, with versions and comments on the page.",
   "mcpName": "io.github.unravel-team/thing",
   "license": "MIT",
@@ -42,7 +42,7 @@
     "cursor"
   ],
   "scripts": {
-    "test": "node test/cli-smoke.mjs && node test/accounts.mjs && node test/update-policy.mjs && node test/setup-claude.mjs && node test/read.mjs && node test/export.mjs && node test/projects.mjs && node test/monitors.mjs && node test/rex.mjs && node test/help.mjs",
+    "test": "node test/cli-smoke.mjs && node test/accounts.mjs && node test/update-policy.mjs && node test/setup-claude.mjs && node test/read.mjs && node test/export.mjs && node test/projects.mjs && node test/canvas.mjs && node test/monitors.mjs && node test/rex.mjs && node test/help.mjs",
     "docs": "node scripts/update-readme.mjs",
     "smoke": "node test/cli-smoke.mjs",
     "typecheck": "node --input-type=module -e \"await import('./src/index.js'); console.log('ok')\""
