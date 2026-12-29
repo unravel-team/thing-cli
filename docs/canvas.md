@@ -19,7 +19,7 @@ thing push checkout.mmd --name checkout --team acme --json
 
 In a workspace with canvases turned on,
 people can also start one with New canvas in the dashboard. On the board they can
-drop in pictures, Excalidraw files and Mermaid diagrams, or paste Mermaid text.
+drop in pictures, Markdown, Excalidraw files and Mermaid diagrams, or paste them.
 
 Pushing a file again makes a new version of the whole board. To change part of
 a board people are using, send a change instead.
@@ -38,7 +38,13 @@ comments on it, and the format for changing it. Without the CLI:
 curl -H "Authorization: Bearer $THING_TOKEN" "https://usething.ai/api/v1/artifacts/ARTIFACT_ID/canvas?frame=f1"
 ```
 
-A person can point you at a frame: they select it and choose Copy for agent.
+A person can point you at a frame: they select it, choose Copy link to frame and
+give you the link. `thing canvas "<link>"` opens it at that frame. So does a request
+for the link itself with a thing token, as long as it does not ask for `text/html`:
+
+```sh
+curl -H "Authorization: Bearer $THING_TOKEN" "https://usething.ai/acme/checkout?frame=f1"
+```
 
 ## Change it
 
@@ -71,13 +77,41 @@ The result has a `status`:
 
 | `status` | Meaning |
 | --- | --- |
-| `proposed` | A suggestion. A person on the board accepts or declines it. This is the default |
-| `applied` | It is on the board. People can allow this for a canvas or a frame |
+| `applied` | It is on the board. This is the default |
+| `proposed` | A suggestion, because people chose that for this canvas or frame. Someone accepts or declines it |
 | `rejected` | Nothing changed. `errors` says why |
 
+You edit with the access of the person whose token you use. Everyone on the board
+sees whose agent you are, your `why` and what you touched, and can undo it. Say who
+you are with `by`, and send a few small batches so people can follow along.
+
 A suggestion is not an approval. Read the board again to see whether it was taken.
+People set what agents can do (edit, only suggest or only read) in the canvas's menu,
+or for one frame. An agent cannot change that.
+
 Changes need edit access and a workspace with canvases turned on. Elsewhere a
 canvas can be pushed, viewed and commented on, and changed by pushing a version.
+
+## Write more than a label
+
+A Markdown card holds notes, a checklist, a table or code. Add a node of kind
+`markdown`:
+
+```json
+{ "add": "node", "id": "plan", "kind": "markdown", "in": "f1",
+  "text": "## Plan\n- [ ] Load test\n- [x] Pick a region" }
+```
+
+- Headings, lists, checkboxes, quotes, code, tables, links and bold, italic or
+  struck text are shown. HTML is shown as plain text, and a picture as a link.
+- To change a card, `set` its whole `text` with only your lines different, and give
+  the `base` you read. It merges by line with what people write meanwhile. If you
+  both rewrite the same words, both lines are kept.
+- Leave its size out. The card and its frame grow to fit.
+- People tick boxes and write on a card on the board, several at once. A dropped
+  `.md` file becomes a card, and Mermaid diagrams in it become shapes.
+- A card holds up to 50,000 characters. Push a longer document as its own page.
+- Cards are left out when a board is saved as Excalidraw. A `.canvas` file has everything.
 
 ## Ask people something
 

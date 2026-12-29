@@ -236,9 +236,9 @@ export const COMMANDS = [
   },
   {
     name: "canvas", usage: ["canvas <name|team/slug|link> [--frame id] [--by name]", "canvas <name> --changes <file.json|-> [--frame id] [--by name]"], topic: "canvas",
-    about: "Read a canvas: its frames, or one frame with its comments and how to change it. `--changes` sends a batch of changes, which people accept or decline unless the canvas allows more",
+    about: "Read a canvas: its frames, or one frame with its comments and how to change it. `--changes` sends a batch of changes. They go straight on the board, unless its people asked for suggestions",
     flags: { "--frame": "Work in this frame only", "--changes": "JSON file with the changes, or - for standard input", "--by": "Name shown to people on the canvas" },
-    notes: ["Read the frame first: the reply has the ids, rev and operations to use.", "A suggestion is not an approval. Read the canvas again to see whether it was accepted."],
+    notes: ["Read the frame first: the reply has the ids, rev and operations to use.", "Say who you are with --by: people see whose agent made a change, and can undo it.", "If the status is `proposed`, a person still has to accept it. Read the canvas again to see whether they did."],
     examples: ["thing canvas acme/checkout", "thing canvas acme/checkout --frame f1", "thing canvas acme/checkout --changes batch.json --by Claude --json"]
   },
   {
